@@ -1,0 +1,46 @@
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#define MAX_SENSORS 10
+
+typedef struct {
+    char id[3];         // 2 chars + null terminator
+    float temperature;
+    int humidity;
+} Sensor;
+
+int main() {
+    char sensor_stream[] = "A1:23.5,45%|B2:-5.2,60%|C3:18.0,10%|D4:-18.4,77%|";
+    Sensor sensors[MAX_SENSORS];
+    int sensor_count = 0;
+    float temp_temp = 0;
+    int index = 0;
+    //seperate data into proper variables of struct.
+    char *data = strtok(sensor_stream, "|");
+    while(data != NULL && sensor_count <MAX_SENSORS){
+        sscanf(data, "%2[^:]:%f,%d%%",
+        sensors[sensor_count].id,
+        &sensors[sensor_count].temperature,
+        &sensors[sensor_count].humidity);
+    
+    sensor_count++;
+    data = strtok(NULL,"|");
+    }
+    
+    // sum of temps
+    for (int i = 0; i < sensor_count; i++) {
+        temp_temp += sensors[i].temperature;
+    }
+   
+   //highest humidity
+   for (int i = 1; i < sensor_count; i++) {
+       if(sensors[i].humidity > sensors[index].humidity){
+          index = i;
+       }
+   }
+   //avg temps with print
+    printf("AVG temp %.2f\n",temp_temp/sensor_count);
+    printf("Highest humidity = %d%% (sensor %s)\n",
+       sensors[index].humidity, sensors[index].id);
+    return 0;
+}
