@@ -1,0 +1,84 @@
+#put into printer.cfg these are scripts for the toolchanger.
+
+#safe home position and dock locations
+[gcode_macro _TC_VARS]
+description: Toolchanger shared variables
+variable_safe_z: 10.0
+variable_travel_z: 30.0
+variable_center_x: <<< 110.0 >>>   # half of X range
+variable_center_y: <<< 120.0 >>>   # half of Y range
+# Dock positions (example: rear of printer)
+variable_dock_x: <<< 220.0 >>>
+variable_dock_y: <<< 230.0 >>>
+variable_dock_approach_y: <<< 200.0 >>>   # approach lane before entering dock
+variable_dock_clear_x: <<< 150.0 >>>      # lateral clearance after detach/attach
+
+#Dock undock precedure
+[gcode_macro DOCK]
+description: Put current tool back in the dock
+gcode:
+  {% set v = printer["gcode_macro _TC_VARS"] %}
+  # Lift to safe travel height
+  G91
+  G0 Z{v.variable_travel_z} F6000
+  G90
+  # Approach lane
+  G0 X{v.variable_dock_x} Y{v.variable_dock_approach_y} F9000
+  # Enter dock
+  G0 Y{v.variable_dock_y} F3000
+  # (Optional) small press-in/out to release latch
+  G0 X{v.variable_dock_clear_x} F3000
+  # Back to approach lane
+  G0 Y{v.variable_dock_approach_y} F6000
+
+[gcode_macro UNDOCK_T0]
+description: Pick up Tool 0
+gcode:
+  {% set v = printer["gcode_macro _TC_VARS"] %}
+  G91
+  G0 Z{v.variable_travel_z} F6000
+  G90
+  # Line up with dock, go in, latch
+  G0 X{v.variable_dock_x} Y{v.variable_dock_approach_y} F9000
+  G0 Y{v.variable_dock_y} F3000
+  # (Optional) latch motion
+  G0 X{v.variable_dock_x} F3000
+  # Exit dock
+  G0 Y{v.variable_dock_approach_y} F6000
+  # Lower to safe z for travel over bed
+  G91
+  G0 Z-{v.variable_travel_z - v.variable_safe_z} F6000
+  G90
+
+# for 2nd identical toolhead. Need to change how it treast 3rd toolhead
+[gcode_macro UNDOCK_T1]
+description: Pick up Tool 1
+gcode:
+  # Duplicate UNDOCK_T0 but with the T1 dock bay coords (set another X/Y if needed)
+  # For now you can call UNDOCK_T0 until you define separate bays.
+  UNDOCK_T0
+
+#safe homing procedure
+[gcode_macro HOME_ALL]
+description: Toolchanger-safe homing wrapper
+gcode:
+  {% set v = printer["gcode_macro _TC_VARS"] %}
+
+  # 1) Dock any tool (so Z homing is consistent)
+  DOCK
+
+  # 2) Home XY first (so we can move to a known Z-homing point)
+  G28 X Y
+
+  # 3) Move to bed center and safe Z
+  G0 Z{v.variable_safe_z} F3000
+  G0 X{v.variable_center_x} Y{v.variable_center_y} F9000
+
+  # 4) Home Z at center (works with Z endstop or probe + safe_z_home)
+  G28 Z
+
+[safe_z_home]#for BL touch sensor gets to safe XY then gets z from sensor
+home_xy_position: <<< 110,120 >>>    # center of bed
+speed: 100
+z_hop: 10
+z_hop_speed: 20
